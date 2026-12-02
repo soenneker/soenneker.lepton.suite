@@ -51,7 +51,7 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.Components" Version="11.0.0" />
         <PackageReference Include="Soenneker.Atomics.ValueResources" Version="11.0.5" />
-        <PackageReference Include="Soenneker.Atomics.ValueBools" Version="11.0.57" />
+        <PackageReference Include="Soenneker.Atomics.ValueBools" Version="11.0.58" />
         <PackageReference Include="Soenneker.Extensions.String" Version="11.0.830" />
     </ItemGroup>
     <ItemGroup>
