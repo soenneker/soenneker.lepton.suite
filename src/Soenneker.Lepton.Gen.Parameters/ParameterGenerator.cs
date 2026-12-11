@@ -21,16 +21,20 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var candidates = context.SyntaxProvider.CreateSyntaxProvider(
-            static (node, _) => node is ClassDeclarationSyntax,
+            // Every derived type has at least one declaration with a base list.
+            static (node, _) => node is ClassDeclarationSyntax { BaseList: not null },
             static (ctx, _) => ctx.SemanticModel.GetDeclaredSymbol((ClassDeclarationSyntax)ctx.Node) as INamedTypeSymbol);
         context.RegisterSourceOutput(candidates.Collect().Combine(context.CompilationProvider), static (ctx, input) =>
         {
             var seen = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
             var bindings = new Dictionary<ISymbol, (AttributeData? Direct, AttributeData? Cascade)>(SymbolEqualityComparer.Default);
+            INamedTypeSymbol? dictionary = input.Right.GetTypeByMetadataName("System.Collections.Generic.Dictionary`2")?.Construct(
+                input.Right.GetSpecialType(SpecialType.System_String), input.Right.GetSpecialType(SpecialType.System_Object));
             foreach (INamedTypeSymbol? type in input.Left)
             {
+                ctx.CancellationToken.ThrowIfCancellationRequested();
                 if (type is null || !seen.Add(type) || !IsComponent(type)) continue;
-                Emit(ctx, type, input.Right, bindings);
+                Emit(ctx, type, input.Right, dictionary, bindings);
             }
         });
     }
@@ -73,7 +77,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     private static string TypeName(INamedTypeSymbol type) => "@" + type.Name +
         (type.TypeParameters.Length == 0 ? "" : "<" + string.Join(", ", type.TypeParameters.Select(p => "@" + p.Name)) + ">");
 
-    private static void Emit(SourceProductionContext context, INamedTypeSymbol type, Compilation compilation,
+    private static void Emit(SourceProductionContext context, INamedTypeSymbol type, Compilation compilation, INamedTypeSymbol? dictionary,
         Dictionary<ISymbol, (AttributeData? Direct, AttributeData? Cascade)> bindings)
     {
         var containers = new Stack<INamedTypeSymbol>();
@@ -114,8 +118,6 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 {
                     if (captureName is not null) invalid = "Multiple capture-unmatched parameters.";
                     captureName = property.Name;
-                    INamedTypeSymbol? dictionary = compilation.GetTypeByMetadataName("System.Collections.Generic.Dictionary`2")?.Construct(
-                        compilation.GetSpecialType(SpecialType.System_String), compilation.GetSpecialType(SpecialType.System_Object));
                     if (dictionary is not null)
                     {
                         Conversion conversion = ((CSharpCompilation)compilation).ClassifyConversion(dictionary, property.Type);
