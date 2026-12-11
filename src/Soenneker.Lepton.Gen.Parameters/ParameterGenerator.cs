@@ -164,7 +164,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 if (properties.Count > 8)
                 {
                     source.Append("private static readonly global::System.Collections.Generic.Dictionary<string, ").Append(Descriptor)
-                        .AppendLine("> __leptonParameters = new(global::System.StringComparer.OrdinalIgnoreCase) {");
+                        .Append("> __leptonParameters = new(").Append(properties.Count).AppendLine(", global::System.StringComparer.OrdinalIgnoreCase) {");
                     for (int index = 0; index < properties.Count; index++)
                         source.Append('[').Append(SymbolDisplay.FormatLiteral(properties[index].Name, true))
                             .Append("] = __leptonParameter").Append(index).AppendLine(",");
@@ -211,7 +211,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                                 if (!acceptsDirect) source.AppendLine("if (!parameter.Cascading) return false;");
                                 if (direct is not null) source.AppendLine("if (parameter.Cascading && HasDirectParameter(parameters, parameter.Name)) return true;");
                             }
-                            source.Append('@').Append(property.Name).Append(" = parameter.Value is null ? default! : (")
+                            source.Append("this.@").Append(property.Name).Append(" = parameter.Value is null ? default! : (")
                                 .Append(property.Type.ToDisplayString(QualifiedType)).AppendLine(")parameter.Value;");
                             if (capture) source.AppendLine("capture = true;");
                             source.AppendLine("return true; }");

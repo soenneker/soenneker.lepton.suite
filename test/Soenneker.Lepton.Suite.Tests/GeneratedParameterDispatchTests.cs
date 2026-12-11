@@ -13,11 +13,12 @@ public sealed class GeneratedParameterDispatchTests
         var component = new ParameterDispatchProbe();
         component.Bind(ParameterView.FromDictionary(new Dictionary<string, object?>
         {
-            ["tExT"] = "value", ["Count"] = 4, ["état"] = "active", ["Class"] = "inherited",
+            ["capture"] = true, ["tExT"] = "value", ["Count"] = 4, ["état"] = "active", ["Class"] = "inherited",
             ["Query"] = "query", ["Context"] = "attribute", ["data-test"] = "captured"
         }));
         component.Bind(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Count"] = null }));
 
+        component.capture.Should().BeTrue();
         component.Text.Should().Be("value");
         component.Count.Should().Be(0);
         component.État.Should().Be("active");

@@ -8,6 +8,8 @@ public partial class ParameterDispatchProbe : LeptonContentElement
     protected override bool UseSharedParameterMetadata => true;
 
     [Parameter] public string? Text { get; set; }
+    // Deliberately matches the generated out parameter.
+    [Parameter] public bool capture { get; set; }
     [Parameter] public int Count { get; set; }
     [Parameter] public string? État { get; set; }
     [CascadingParameter] public string? Context { get; set; }
