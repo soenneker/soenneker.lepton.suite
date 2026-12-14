@@ -52,7 +52,7 @@
         <PackageReference Include="Microsoft.AspNetCore.Components" Version="11.0.1" />
         <PackageReference Include="Soenneker.Atomics.ValueResources" Version="11.0.8" />
         <PackageReference Include="Soenneker.Atomics.ValueBools" Version="11.0.61" />
-        <PackageReference Include="Soenneker.Extensions.String" Version="11.0.850" />
+        <PackageReference Include="Soenneker.Extensions.String" Version="11.0.851" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\Soenneker.Lepton.Gen.Parameters\Soenneker.Lepton.Gen.Parameters.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
