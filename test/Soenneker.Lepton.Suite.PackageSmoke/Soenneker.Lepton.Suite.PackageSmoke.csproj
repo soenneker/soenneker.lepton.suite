@@ -4,7 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <LeptonPackageVersion Condition="'$(BUILD_VERSION)' == ''">11.0.190</LeptonPackageVersion>
+    <LeptonPackageVersion Condition="'$(BUILD_VERSION)' == ''">11.0.0</LeptonPackageVersion>
     <LeptonPackageVersion Condition="'$(BUILD_VERSION)' != ''">$(BUILD_VERSION)</LeptonPackageVersion>
     <RestoreAdditionalProjectSources>$(MSBuildThisFileDirectory)../../artifacts;$(RestoreAdditionalProjectSources)</RestoreAdditionalProjectSources>
   </PropertyGroup>
