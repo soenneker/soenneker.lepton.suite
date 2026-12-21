@@ -11,7 +11,6 @@ namespace Soenneker.Lepton.Gen.Parameters;
 [Generator]
 public sealed class ParameterGenerator : IIncrementalGenerator
 {
-    private const string Root = "Soenneker.Lepton.Suite.LeptonComponent";
     private const string Descriptor = "global::Soenneker.Lepton.Suite.SharedParameterProperty";
     private static readonly SymbolDisplayFormat QualifiedType = SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
         SymbolDisplayFormat.FullyQualifiedFormat.MiscellaneousOptions | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
@@ -46,7 +45,15 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return false;
     }
 
-    private static bool IsRoot(INamedTypeSymbol type) => type.Name == "LeptonComponent" && type.ToDisplayString() == Root;
+    private static bool IsRoot(INamedTypeSymbol type) =>
+        type is { Name: "LeptonComponent", Arity: 0, ContainingType: null } &&
+        type.ContainingNamespace is { Name: "Suite", ContainingNamespace: { Name: "Lepton",
+            ContainingNamespace: { Name: "Soenneker", ContainingNamespace.IsGlobalNamespace: true } } };
+
+    private static bool IsComponentAttribute(INamedTypeSymbol? type, string name) =>
+        type is { Arity: 0, ContainingType: null } && type.Name == name &&
+        type.ContainingNamespace is { Name: "Components", ContainingNamespace: { Name: "AspNetCore",
+            ContainingNamespace: { Name: "Microsoft", ContainingNamespace.IsGlobalNamespace: true } } };
 
     private static (AttributeData? Direct, AttributeData? Cascade) FindBindings(IPropertySymbol property,
         Dictionary<ISymbol, (AttributeData? Direct, AttributeData? Cascade)> bindings)
@@ -59,9 +66,9 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         {
             for (var type = attribute.AttributeClass; type is not null; type = type.BaseType)
             {
-                if (direct is null && type.Name == "ParameterAttribute" && type.ToDisplayString() == "Microsoft.AspNetCore.Components.ParameterAttribute")
+                if (direct is null && IsComponentAttribute(type, "ParameterAttribute"))
                     direct = attribute;
-                if (cascade is null && type.Name == "CascadingParameterAttributeBase" && type.ToDisplayString() == "Microsoft.AspNetCore.Components.CascadingParameterAttributeBase")
+                if (cascade is null && IsComponentAttribute(type, "CascadingParameterAttributeBase"))
                     cascade = attribute;
             }
         }
@@ -77,13 +84,30 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     private static string TypeName(INamedTypeSymbol type) => "@" + type.Name +
         (type.TypeParameters.Length == 0 ? "" : "<" + string.Join(", ", type.TypeParameters.Select(p => "@" + p.Name)) + ">");
 
+    private static bool IsPartial(INamedTypeSymbol type)
+    {
+        foreach (SyntaxReference reference in type.DeclaringSyntaxReferences)
+            if (reference.GetSyntax() is ClassDeclarationSyntax declaration && !declaration.Modifiers.Any(SyntaxKind.PartialKeyword))
+                return false;
+        return true;
+    }
+
+    private static bool CapturesUnmatched(AttributeData? attribute)
+    {
+        if (attribute is null) return false;
+        foreach (var argument in attribute.NamedArguments)
+            if (argument.Key == "CaptureUnmatchedValues" && argument.Value.Value is true)
+                return true;
+        return false;
+    }
+
     private static void Emit(SourceProductionContext context, INamedTypeSymbol type, Compilation compilation, INamedTypeSymbol? dictionary,
         Dictionary<ISymbol, (AttributeData? Direct, AttributeData? Cascade)> bindings)
     {
         var containers = new Stack<INamedTypeSymbol>();
         for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
         {
-            if (current.DeclaringSyntaxReferences.Any(r => r.GetSyntax() is ClassDeclarationSyntax c && !c.Modifiers.Any(SyntaxKind.PartialKeyword)))
+            if (!IsPartial(current))
             {
                 if (RequiresBindings(type))
                     context.ReportDiagnostic(Diagnostic.Create(PartialRequired, current.Locations.FirstOrDefault(), current.Name));
@@ -115,7 +139,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 if (property.IsStatic || property.IsIndexer || property.SetMethod is null || property.SetMethod.IsInitOnly ||
                     (direct is not null && property.SetMethod.DeclaredAccessibility != Accessibility.Public))
                     invalid = "Parameter '" + property.Name + "' requires an accessible setter.";
-                bool capture = direct?.NamedArguments.Any(a => a.Key == "CaptureUnmatchedValues" && a.Value.Value is true) == true;
+                bool capture = CapturesUnmatched(direct);
                 if (capture)
                 {
                     if (captureName is not null) invalid = "Multiple capture-unmatched parameters.";
@@ -130,7 +154,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 if (SymbolEqualityComparer.Default.Equals(current, type)) properties.Add(property);
                 else if (!(hasBindings ??= current.DeclaringSyntaxReferences.Length == 0
                     ? current.GetMembers("FindGeneratedParameter").Length != 0
-                    : !current.DeclaringSyntaxReferences.Any(r => r.GetSyntax() is ClassDeclarationSyntax c && !c.Modifiers.Any(SyntaxKind.PartialKeyword))))
+                    : IsPartial(current)))
                     invalid = "Base component '" + current.Name + "' declares parameters without generated bindings.";
             }
         }
@@ -158,8 +182,8 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 {
                     IPropertySymbol property = properties[index];
                     var (direct, cascade) = FindBindings(property, bindings);
-                    bool acceptsDirect = direct is not null && (cascade is null || cascade.AttributeClass?.ToDisplayString() == "Microsoft.AspNetCore.Components.SupplyParameterFromQueryAttribute");
-                    bool capture = direct?.NamedArguments.Any(a => a.Key == "CaptureUnmatchedValues" && a.Value.Value is true) == true;
+                    bool acceptsDirect = direct is not null && (cascade is null || IsComponentAttribute(cascade.AttributeClass, "SupplyParameterFromQueryAttribute"));
+                    bool capture = property.Name == captureName;
                     string name = literals[index] = SymbolDisplay.FormatLiteral(property.Name, true);
                     string typeName = property.Type.ToDisplayString(QualifiedType);
                     if (capture) captureIndex = index;
